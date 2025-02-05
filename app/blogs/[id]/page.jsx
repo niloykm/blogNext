@@ -1,6 +1,7 @@
 "use client";
-import { assets, blog_data } from "@/assets/assets";
+import { assets } from "@/assets/assets";
 import Footer from "@/components/Footer";
+import axios from "axios";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -9,19 +10,17 @@ import { useEffect, useState } from "react";
 const page = () => {
   const { id } = useParams();
   const [data, setData] = useState(null);
-  const fetchBlogData = () => {
-    for (let i = 0; i < blog_data.length; i++) {
-      if (Number(id) === blog_data[i].id) {
-        setData(blog_data[i]);
-        // console.log("The blog is: ", blog_data[i]);
-        break;
-      }
-    }
+  const fetchBlogData = async () => {
+    const response = await axios.get("/api/blog", {
+      params: { id: id },
+    });
+    setData(response.data);
   };
 
   useEffect(() => {
-    fetchBlogData();
-  }, []);
+    // Ensure id is defined before fetching data
+    if (id) fetchBlogData();
+  }, [id]);
 
   return data ? (
     <>
@@ -46,7 +45,7 @@ const page = () => {
           </h1>
           <Image
             className=" mx-auto mt-6 border border-white rounded-full"
-            src={data.author_img}
+            src={data.authorImg}
             width={60}
             height={60}
             alt="author's image"
@@ -64,58 +63,9 @@ const page = () => {
           width={1280}
           height={720}
         />
-        <h1 className=" my-8 text-[26px] font-semibold">Introduction:</h1>
-        <p>{data.description}</p>
-        <h3 className=" my-5 text-[18px] font-semibold">
-          Step 1: Lorem ipsum dolor sit amet consectetur adipisicing elit.
-        </h3>
-        <p>
-          Lorem ipsum dolor sit amet consectetur adipisicing elit. Fugit eos
-          cupiditate voluptates inventore provident dicta, accusantium culpa nam
-          labore eligendi?
-        </p>
-        <p>
-          Lorem ipsum dolor sit amet consectetur adipisicing elit. Fugit eos
-          cupiditate voluptates inventore provident dicta, accusantium culpa nam
-          labore eligendi?
-        </p>
-        <h3 className=" my-5 text-[18px] font-semibold">
-          Step 2: Lorem ipsum dolor sit amet consectetur adipisicing elit.
-        </h3>
-        <p>
-          Lorem ipsum dolor sit amet consectetur adipisicing elit. Fugit eos
-          cupiditate voluptates inventore provident dicta, accusantium culpa nam
-          labore eligendi?
-        </p>
-        <p>
-          Lorem ipsum dolor sit amet consectetur adipisicing elit. Fugit eos
-          cupiditate voluptates inventore provident dicta, accusantium culpa nam
-          labore eligendi?
-        </p>
-        <h3 className=" my-5 text-[18px] font-semibold">
-          Step 3: Lorem ipsum dolor sit amet consectetur adipisicing elit.
-        </h3>
-        <p>
-          Lorem ipsum dolor sit amet consectetur adipisicing elit. Fugit eos
-          cupiditate voluptates inventore provident dicta, accusantium culpa nam
-          labore eligendi?
-        </p>
-        <p>
-          Lorem ipsum dolor sit amet consectetur adipisicing elit. Fugit eos
-          cupiditate voluptates inventore provident dicta, accusantium culpa nam
-          labore eligendi?
-        </p>
-        <h3 className=" my-5 text-[18px] font-semibold">
-          Conclusion: Lorem ipsum dolor sit amet consectetur adipisicing elit.
-        </h3>
-        <p>
-          Lorem ipsum dolor sit amet consectetur adipisicing elit. Cum, animi
-          eligendi iste vitae debitis laudantium nam error sint sit, soluta
-          itaque eveniet minus corporis veritatis corrupti ipsam quidem optio.
-          Perferendis, quibusdam. Vitae cupiditate molestias repellat
-          dignissimos at repellendus, inventore architecto necessitatibus ex
-          cumque autem blanditiis quasi libero tempora, ipsum minima.
-        </p>
+
+        <div className=" blog-content">{data.description}</div>
+
         <div className=" my-24 ">
           <p className=" text-black font-semibold my-4">
             Share this article on social media

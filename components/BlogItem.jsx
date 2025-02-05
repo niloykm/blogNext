@@ -7,13 +7,16 @@ const BlogItem = ({ image, category, title, description, id }) => {
     <>
       <div className=" max-w-[330px] sm:max-w-[300px] bg-white border border-black hover:shadow-[-7px_7px_0px_#000000]">
         <Link href={`/blogs/${id}`}>
-          <Image
-            src={image}
-            alt="blog image"
-            width={400}
-            height={400}
-            className=" border-b border-black"
-          />
+          <div className="relative w-full aspect-square">
+            <Image
+              src={image}
+              alt="blog image"
+              width={400}
+              height={400}
+              // fill
+              className="object-contain border-b border-black"
+            />
+          </div>
         </Link>
         <p className=" ml-5 mt-5 px-1 inline-block bg-black text-white text-sm">
           {category}
@@ -23,7 +26,7 @@ const BlogItem = ({ image, category, title, description, id }) => {
             {title}
           </h5>
           <p className=" mb-3 text-sm tracking-tight text-gray-700">
-            {description}
+            {description.slice(0, 120)}
           </p>
           <Link href={`/blogs/${id}`}>
             <div className=" inline-flex items-center py-2 font-semibold text-center ">
