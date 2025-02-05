@@ -66,19 +66,19 @@ const page = () => {
 
         <div className=" blog-content">{data.description}</div>
 
-        <div className=" my-24 ">
-          <p className=" text-black font-semibold my-4">
-            Share this article on social media
-          </p>
-          <div className=" flex">
-            <Image src={assets.facebook_icon} alt="facebook icon" width={50} />
-            <Image src={assets.twitter_icon} alt="facebook icon" width={50} />
-            {/* <Image src={assets.linkedIn_icon} alt="facebook icon" width={50} /> */}
-            <div className=" ml-1 mt-1 flex items-center justify-center rounded-full bg-[#FFFFFF] w-[38px] h-[38px] shadow-[-1px_1px_3px_#4B4B4B]">
-              <Image src={assets.linkedIn_icon} alt="LinkedIn" width={20} />
-            </div>
-          </div>
-        </div>
+        {/* <div className=" my-24 "> */}
+        {/* <p className=" text-black font-semibold my-4"> */}
+        {/* Share this article on social media */}
+        {/* </p> */}
+        {/* <div className=" flex"> */}
+        {/* <Image src={assets.facebook_icon} alt="facebook icon" width={50} /> */}
+        {/* <Image src={assets.twitter_icon} alt="facebook icon" width={50} /> */}
+        {/* <Image src={assets.linkedIn_icon} alt="facebook icon" width={50} /> */}
+        {/* <div className=" ml-1 mt-1 flex items-center justify-center rounded-full bg-[#FFFFFF] w-[38px] h-[38px] shadow-[-1px_1px_3px_#4B4B4B]"> */}
+        {/* <Image src={assets.linkedIn_icon} alt="LinkedIn" width={20} /> */}
+        {/* </div> */}
+        {/* </div> */}
+        {/* </div> */}
       </div>
       <Footer />
     </>

@@ -19,11 +19,39 @@ const Footer = () => {
           </span>
         </p>
         <div className=" flex">
-          <Image src={assets.facebook_icon} alt="Facebook" width={40} />
-          <Image src={assets.twitter_icon} alt="Facebook" width={40} />
-          <div className="ml-1 flex items-center justify-center rounded-full bg-white w-8 h-8">
-            <Image src={assets.linkedIn_icon} alt="LinkedIn" width={20} />
-          </div>
+          <a
+            href="https://www.facebook.com/niloykumarmohonta000"
+            target="_blank"
+          >
+            <Image
+              src={assets.facebook_icon}
+              alt="Facebook"
+              width={40}
+              className=" cursor-pointer"
+            />
+          </a>
+
+          <a href="https://x.com/niloykmohonta" target="_blank">
+            <Image
+              src={assets.twitter_icon}
+              alt="Facebook"
+              width={40}
+              className=" cursor-pointer"
+            />
+          </a>
+          <a
+            href="https://www.linkedin.com/in/niloykumarmohonta000/"
+            target="_blank"
+          >
+            <div className="ml-1 flex items-center justify-center rounded-full bg-white w-8 h-8">
+              <Image
+                src={assets.linkedIn_icon}
+                alt="LinkedIn"
+                width={20}
+                className=" cursor-pointer"
+              />
+            </div>{" "}
+          </a>
           <a href="https://portfolio-nu-ten-59.vercel.app/" target="_blank">
             <div className="ml-2 flex items-center justify-center rounded-full bg-white w-8 h-8">
               <Image
