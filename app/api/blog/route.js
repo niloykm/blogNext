@@ -1,77 +1,281 @@
+import mongoose from "mongoose";
+import { NextResponse } from "next/server";
+import { getServerAdminSession } from "@/lib/auth/adminAuth";
 import { connectDB } from "@/lib/config/db";
-import BlogModel from "@/lib/models/BlogModel.js";
-import fs from "fs";
-import { writeFile } from "fs/promises";
+import { DEFAULT_BLOGS } from "@/lib/data/defaultBlogs";
+import BlogModel from "@/lib/models/BlogModel";
+import {
+  MediaValidationError,
+  StorageConfigError,
+  deleteBlogThumbnail,
+  uploadBlogThumbnail,
+} from "@/lib/storage/mediaStorage";
 
-const { NextResponse } = require("next/server");
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
-const loadDB = async () => {
-  await connectDB();
-};
+const ALLOWED_CATEGORIES = new Set(["Technology", "Startup", "Lifestyle"]);
 
-loadDB();
+async function loadDB() {
+  return connectDB();
+}
 
-// API endpoint to get all blogs
+function findFallbackBlog(id) {
+  return DEFAULT_BLOGS.find((entry) => entry._id === id) || null;
+}
+
+function sanitizeAuthorImg(rawAuthorImg) {
+  if (typeof rawAuthorImg !== "string") {
+    return "/author_img.jpg";
+  }
+  const trimmed = rawAuthorImg.trim();
+  if (!trimmed || trimmed === "/author_img.png") {
+    return "/author_img.jpg";
+  }
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:") {
+      return parsed.toString();
+    }
+  } catch {
+    return "/author_img.jpg";
+  }
+  return "/author_img.jpg";
+}
+
+// GET /api/blog (public read, fast-fail DB with fallback feed)
 export async function GET(request) {
-  const blogId = request.nextUrl.searchParams.get("id");
-  if (blogId) {
-    const blog = await BlogModel.findById(blogId);
-    return NextResponse.json(blog);
-  } else {
-    const blogs = await BlogModel.find({});
-    return NextResponse.json({ blogs });
+  const blogId = request.nextUrl.searchParams.get("id")?.trim() || "";
+  const source = request.nextUrl.searchParams.get("source")?.trim() || "";
+
+  try {
+    await loadDB();
+
+    if (blogId) {
+      if (mongoose.Types.ObjectId.isValid(blogId)) {
+        const blog = await BlogModel.findById(blogId).lean();
+        if (blog) {
+          return NextResponse.json(blog);
+        }
+      }
+
+      const fallbackBlog = findFallbackBlog(blogId);
+      if (fallbackBlog) {
+        return NextResponse.json(fallbackBlog);
+      }
+
+      if (!mongoose.Types.ObjectId.isValid(blogId)) {
+        return NextResponse.json(
+          { success: false, msg: "Invalid blog ID" },
+          { status: 400 }
+        );
+      }
+
+      return NextResponse.json(
+        { success: false, msg: "Blog not found" },
+        { status: 404 }
+      );
+    }
+
+    const blogs = await BlogModel.find({}).sort({ date: -1 }).lean();
+    if (blogs.length > 0 || source === "db") {
+      return NextResponse.json({ blogs, source: "database" });
+    }
+
+    return NextResponse.json(
+      { blogs: DEFAULT_BLOGS, source: "fallback" },
+      { headers: { "X-Data-Source": "fallback" } }
+    );
+  } catch (error) {
+    console.error("GET /api/blog DB error:", error.message);
+
+    if (blogId) {
+      const fallbackBlog = findFallbackBlog(blogId);
+      if (fallbackBlog) {
+        return NextResponse.json(fallbackBlog, {
+          headers: { "X-Data-Source": "fallback" },
+        });
+      }
+      return NextResponse.json(
+        { success: false, msg: "Blog not found" },
+        { status: 404 }
+      );
+    }
+
+    if (source === "db") {
+      return NextResponse.json(
+        {
+          success: false,
+          blogs: [],
+          msg: "Database temporarily unavailable",
+        },
+        { status: 503 }
+      );
+    }
+
+    return NextResponse.json(
+      { blogs: DEFAULT_BLOGS, source: "fallback" },
+      { headers: { "X-Data-Source": "fallback" } }
+    );
   }
 }
 
-// API End point for Uploading blog
+// POST /api/blog (admin-only, cloud object storage)
 export async function POST(request) {
-  // Taking form data from request body
-  const formData = await request.formData();
+  const session = await getServerAdminSession();
+  if (!session) {
+    return NextResponse.json(
+      { success: false, msg: "Unauthorized" },
+      { status: 401 }
+    );
+  }
 
-  // Keeping the current time stamp in variable
-  const timeStamp = Date.now();
+  let formData;
+  try {
+    formData = await request.formData();
+  } catch {
+    return NextResponse.json(
+      { success: false, msg: "Invalid multipart form data." },
+      { status: 400 }
+    );
+  }
 
-  // taking image from request body
+  const title = String(formData.get("title") || "").trim();
+  const description = String(formData.get("description") || "").trim();
+  const category = String(formData.get("category") || "").trim();
+  const author =
+    String(formData.get("author") || "").trim() || "Niloy Kumar Mohonta";
+  const authorImg = sanitizeAuthorImg(formData.get("authorImg"));
   const image = formData.get("image");
 
-  // converting the image data to buffer
-  const imageByteData = await image.arrayBuffer();
+  if (!title || title.length > 200) {
+    return NextResponse.json(
+      { success: false, msg: "Title is required (max 200 characters)." },
+      { status: 400 }
+    );
+  }
+  if (!description || description.length > 50000) {
+    return NextResponse.json(
+      { success: false, msg: "Description is required." },
+      { status: 400 }
+    );
+  }
+  if (!ALLOWED_CATEGORIES.has(category)) {
+    return NextResponse.json(
+      {
+        success: false,
+        msg: "Category must be Technology, Startup, or Lifestyle.",
+      },
+      { status: 400 }
+    );
+  }
 
-  // Converts the ArrayBuffer data into a Node.js Buffer, which is easier
-  // to work with for file operations and other binary data manipulations.
-  const buffer = Buffer.from(imageByteData);
+  try {
+    await loadDB();
+  } catch (error) {
+    console.error("POST /api/blog DB error:", error.message);
+    return NextResponse.json(
+      { success: false, msg: "Database unavailable." },
+      { status: 503 }
+    );
+  }
 
-  // creating the path of the file also changinf the name with original image name
-  const path = `./public/${timeStamp}_${image.name}`;
+  let uploaded;
+  try {
+    uploaded = await uploadBlogThumbnail(image);
+  } catch (error) {
+    if (error instanceof MediaValidationError) {
+      return NextResponse.json(
+        { success: false, msg: error.message },
+        { status: 400 }
+      );
+    }
+    if (error instanceof StorageConfigError) {
+      return NextResponse.json(
+        { success: false, msg: error.message },
+        { status: 503 }
+      );
+    }
+    console.error("POST /api/blog storage error:", error.message);
+    return NextResponse.json(
+      { success: false, msg: "Failed to upload thumbnail to cloud storage." },
+      { status: 502 }
+    );
+  }
 
-  // Converting the binary data to visible image content in the path, filename
-  await writeFile(path, buffer);
+  try {
+    const blog = await BlogModel.create({
+      title,
+      description,
+      category,
+      author,
+      image: uploaded.url,
+      imagePublicId: uploaded.publicId,
+      storageProvider: uploaded.provider,
+      authorImg,
+    });
 
-  // Keeping only the filename in variable
-  const imgUrl = `/${timeStamp}_${image.name}`;
-
-  // To check if everything is working fine
-  // console.log(imgUrl);
-
-  const blogData = {
-    title: `${formData.get("title")}`,
-    description: `${formData.get("description")}`,
-    category: `${formData.get("category")}`,
-    author: `${formData.get("author")}`,
-    image: `${imgUrl}`,
-    authorImg: `${formData.get("authorImg")}`,
-  };
-  await BlogModel.create(blogData);
-  console.log("Blog saved");
-
-  return NextResponse.json({ success: true, msg: "Blog added" });
+    return NextResponse.json(
+      { success: true, msg: "Blog added", blog },
+      { status: 201 }
+    );
+  } catch (error) {
+    console.error("POST /api/blog create error:", error.message);
+    await deleteBlogThumbnail({
+      imageUrl: uploaded.url,
+      imagePublicId: uploaded.publicId,
+    });
+    return NextResponse.json(
+      { success: false, msg: "Failed to save blog post." },
+      { status: 500 }
+    );
+  }
 }
 
-// Creating API endpoint to delete a blog
+// DELETE /api/blog (admin-only)
 export async function DELETE(request) {
-  const identy = await request.nextUrl.searchParams.get("id");
-  const blog = await BlogModel.findById(identy);
-  fs.unlink(`./public/${blog.image}`, () => {});
-  await BlogModel.findByIdAndDelete(identy);
-  return NextResponse.json({ msg: "Blog deleted" });
+  const session = await getServerAdminSession();
+  if (!session) {
+    return NextResponse.json(
+      { success: false, msg: "Unauthorized" },
+      { status: 401 }
+    );
+  }
+
+  const blogId = request.nextUrl.searchParams.get("id")?.trim() || "";
+  if (!mongoose.Types.ObjectId.isValid(blogId)) {
+    return NextResponse.json(
+      { success: false, msg: "Invalid blog ID" },
+      { status: 400 }
+    );
+  }
+
+  try {
+    await loadDB();
+  } catch (error) {
+    console.error("DELETE /api/blog DB error:", error.message);
+    return NextResponse.json(
+      { success: false, msg: "Database unavailable." },
+      { status: 503 }
+    );
+  }
+
+  const blog = await BlogModel.findById(blogId).lean();
+  if (!blog) {
+    return NextResponse.json(
+      { success: false, msg: "Blog not found" },
+      { status: 404 }
+    );
+  }
+
+  await BlogModel.findByIdAndDelete(blogId);
+  await deleteBlogThumbnail({
+    imageUrl: blog.image,
+    imagePublicId: blog.imagePublicId,
+  });
+
+  return NextResponse.json({ success: true, msg: "Blog deleted" });
 }

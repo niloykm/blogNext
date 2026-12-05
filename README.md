@@ -1,36 +1,67 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Nil's Tech Blog
 
-## Getting Started
+A full-stack engineering blog and editorial publishing platform built with Next.js 15 App Router, MongoDB/Mongoose, cloud object storage, and a server-authenticated admin dashboard.
 
-First, run the development server:
+- **Live Site:** [https://blog-next-kappa-five.vercel.app/](https://blog-next-kappa-five.vercel.app/)
+- **Author Portfolio:** [https://niloykm.vercel.app/](https://niloykm.vercel.app/)
+
+## Features
+
+- **Editorial Article Feed:** Category filtering (`All`, `Technology`, `Startup`, `Lifestyle`), dedicated `/blogs/[id]` reading routes, responsive mobile/desktop layout, and Open Graph metadata (`/og-image.png`).
+- **Resilient Serverless Database Layer:** Cached Mongoose connection pooling (`globalThis.__mongooseCache`), `bufferCommands: false`, 5s selection/connection timeouts, and graceful fallback articles when the database is empty or temporarily unreachable.
+- **Cloud Object Storage Uploads:** Validates uploaded image magic bytes and file size (max 5 MB) and stores thumbnails in **Vercel Blob** (`BLOB_READ_WRITE_TOKEN`) or **Cloudinary** (`CLOUDINARY_*`) instead of the read-only local filesystem.
+- **Server-Side Admin Authentication:** `/admin/*`, `POST/DELETE /api/blog`, and `GET/DELETE /api/email` are gated behind HMAC-SHA256 signed `HttpOnly` session cookies (`nils_blog_admin_session`) enforced in Edge Middleware, the protected Server Component layout, and each API handler.
+- **Newsletter Subscriptions:** Public `POST /api/email` endpoint with server-side validation, deduplication, and accessible form controls.
+
+## Tech Stack
+
+- **Framework:** Next.js 15 (App Router), React 19, Tailwind CSS
+- **Database:** MongoDB with Mongoose 8
+- **Media Storage:** `@vercel/blob` or Cloudinary REST upload
+- **Notifications & HTTP:** `axios`, `react-toastify`
+
+## Environment Variables
+
+Copy `.env.example` to `.env.local` and configure:
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `MONGODB_URI` | Yes | MongoDB connection string (`mongodb+srv://...`) |
+| `ADMIN_USERNAME` | Optional | Admin login username (defaults to `admin`) |
+| `ADMIN_PASSWORD` | Yes (for admin) | Admin login password |
+| `ADMIN_SESSION_SECRET` | Yes (for admin) | Random secret (>= 16 chars) for HMAC-SHA256 session cookies |
+| `BLOB_READ_WRITE_TOKEN` | Yes (or Cloudinary) | Vercel Blob read-write token for thumbnail uploads |
+| `CLOUDINARY_CLOUD_NAME` | Alternative | Cloudinary cloud name |
+| `CLOUDINARY_API_KEY` | Alternative | Cloudinary API key |
+| `CLOUDINARY_API_SECRET` | Alternative | Cloudinary API secret |
+| `NEXT_PUBLIC_SITE_URL` | Optional | Canonical site URL for Open Graph metadata |
+
+## Local Development
 
 ```bash
+npm install
+npm run seed   # Idempotently seeds 6 curated technical articles into MongoDB
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Scripts
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+- `npm run dev` — Start the Next.js development server
+- `npm run build` — Build the production application
+- `npm run start` — Serve the production build
+- `npm run lint` — Run ESLint across the repository
+- `npm run seed` — Idempotently populate MongoDB with curated technical articles
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## API Endpoints
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Method & Path | Access | Description |
+| --- | --- | --- |
+| `GET /api/blog` | Public | List articles or fetch a single article by `?id=` |
+| `POST /api/blog` | Admin | Create an article and upload its thumbnail to cloud storage |
+| `DELETE /api/blog?id=` | Admin | Delete an article and remove its cloud thumbnail |
+| `POST /api/email` | Public | Subscribe an email address to the newsletter |
+| `GET /api/email` | Admin | List newsletter subscriber emails |
+| `DELETE /api/email?id=` | Admin | Remove a subscriber record |
+| `POST /api/admin/login` | Public | Authenticate admin user and set `HttpOnly` session cookie |
+| `POST /api/admin/logout` | Public | Clear the admin session cookie |
+| `GET /api/admin/session` | Authenticated | Verify current admin session status |

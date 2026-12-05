@@ -6,9 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "eslint .",
+    "seed": "node scripts/seed-blogs.mjs"
   },
   "dependencies": {
+    "@vercel/blob": "^2.9.0",
     "axios": "^1.7.9",
     "dotenv": "^16.4.7",
     "mongoose": "^8.9.6",
