@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 const tailwindConfig = {
+  darkMode: "class",
   content: [
     "./pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -7,9 +8,22 @@ const tailwindConfig = {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        serif: ["var(--font-newsreader)", "Georgia", "serif"],
+        sans: ["var(--font-inter)", "system-ui", "-apple-system", "sans-serif"],
+        mono: ["var(--font-jetbrains-mono)", "ui-monospace", "SFMono-Regular", "monospace"],
+      },
       colors: {
-        background: "var(--background)",
-        foreground: "var(--foreground)",
+        bg: "var(--bg)",
+        surface: "var(--surface)",
+        "surface-subtle": "var(--surface-subtle)",
+        border: "var(--border)",
+        "border-strong": "var(--border-strong)",
+        ink: "var(--ink)",
+        "ink-secondary": "var(--ink-secondary)",
+        "ink-muted": "var(--ink-muted)",
+        accent: "var(--accent)",
+        "accent-soft": "var(--accent-soft)",
       },
     },
   },

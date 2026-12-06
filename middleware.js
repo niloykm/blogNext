@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { ADMIN_SESSION_COOKIE, verifySessionToken } from "./lib/auth/session";
 
 export const config = {
-  matcher: ["/admin/:path*", "/api/blog/:path*", "/api/email/:path*"],
+  matcher: [
+    "/admin/:path*",
+    "/api/blog/:path*",
+    "/api/articles/:path*",
+    "/api/email/:path*",
+  ],
 };
 
 export async function middleware(request) {
@@ -27,7 +32,7 @@ export async function middleware(request) {
     return NextResponse.next();
   }
 
-  if (pathname.startsWith("/api/blog")) {
+  if (pathname.startsWith("/api/blog") || pathname.startsWith("/api/articles")) {
     if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
       return NextResponse.next();
     }

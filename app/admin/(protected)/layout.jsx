@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import Image from "next/image";
 import { ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 import { assets } from "@/assets/assets";
 import AdminLogoutButton from "@/components/AdminComponents/AdminLogoutButton";
 import Sidebar from "@/components/AdminComponents/Sidebar";

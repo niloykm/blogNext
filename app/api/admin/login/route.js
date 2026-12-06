@@ -25,9 +25,18 @@ function getClientIp(request) {
   return request.headers.get("x-real-ip") || "unknown";
 }
 
+function pruneExpiredAttempts(attempts, now) {
+  for (const [key, entry] of attempts.entries()) {
+    if (now > entry.resetAt) {
+      attempts.delete(key);
+    }
+  }
+}
+
 function checkRateLimit(ip) {
   const attempts = globalForRateLimit.__adminLoginAttempts;
   const now = Date.now();
+  pruneExpiredAttempts(attempts, now);
   const entry = attempts.get(ip);
   if (!entry || now > entry.resetAt) {
     return { blocked: false };
@@ -41,6 +50,7 @@ function checkRateLimit(ip) {
 function recordFailedAttempt(ip) {
   const attempts = globalForRateLimit.__adminLoginAttempts;
   const now = Date.now();
+  pruneExpiredAttempts(attempts, now);
   const entry = attempts.get(ip);
   if (!entry || now > entry.resetAt) {
     attempts.set(ip, { count: 1, resetAt: now + WINDOW_MS });
