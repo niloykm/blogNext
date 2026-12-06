@@ -7,6 +7,7 @@ export const config = {
     "/api/blog/:path*",
     "/api/articles/:path*",
     "/api/email/:path*",
+    "/api/upload/:path*",
   ],
 };
 
@@ -32,7 +33,11 @@ export async function middleware(request) {
     return NextResponse.next();
   }
 
-  if (pathname.startsWith("/api/blog") || pathname.startsWith("/api/articles")) {
+  if (
+    pathname.startsWith("/api/blog") ||
+    pathname.startsWith("/api/articles") ||
+    pathname.startsWith("/api/upload")
+  ) {
     if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
       return NextResponse.next();
     }

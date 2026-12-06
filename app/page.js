@@ -22,7 +22,7 @@ export default async function HomePage() {
       <main className="flex-1">
         {/* Calm Left-Aligned Editorial Masthead */}
         <section className="border-b border-border">
-          <div className="mx-auto max-w-6xl px-5 py-12 sm:px-8 sm:py-16">
+          <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
             <div className="max-w-3xl space-y-6">
               <div className="inline-flex items-center gap-2 font-mono text-xs text-ink-secondary">
                 <span
@@ -74,7 +74,7 @@ export default async function HomePage() {
         {/* #articles Discovery Section */}
         <section
           id="articles"
-          className="scroll-mt-20 mx-auto max-w-6xl px-5 py-12 sm:px-8 sm:py-16"
+          className="scroll-mt-20 mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-12"
         >
           <div className="mb-8 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>

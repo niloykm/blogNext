@@ -22,6 +22,7 @@
 
 # local persistent fallback data
 /data/
+/public/images/uploads/
 
 # misc
 .DS_Store

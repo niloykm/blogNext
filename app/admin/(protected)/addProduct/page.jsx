@@ -1,6 +1,7 @@
 "use client";
 
 import { assets } from "@/assets/assets";
+import { ALLOWED_CATEGORIES } from "@/lib/utils/articles";
 import axios from "axios";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -18,6 +19,7 @@ export default function AddBlogPage() {
     category: "Technology",
     author: "Niloy Kumar Mohonta",
     authorImg: "/author_img.jpg",
+    coverImage: "",
   });
 
   const fileInputRef = useRef(null);
@@ -43,11 +45,6 @@ export default function AddBlogPage() {
     e.preventDefault();
     if (isSubmitting) return;
 
-    if (!image) {
-      toast.error("Please select a thumbnail image.");
-      return;
-    }
-
     setIsSubmitting(true);
     try {
       const formData = new FormData();
@@ -56,7 +53,12 @@ export default function AddBlogPage() {
       formData.append("category", data.category);
       formData.append("author", data.author.trim() || "Niloy Kumar Mohonta");
       formData.append("authorImg", data.authorImg);
-      formData.append("image", image);
+      if (data.coverImage.trim()) {
+        formData.append("coverImage", data.coverImage.trim());
+      }
+      if (image) {
+        formData.append("image", image);
+      }
 
       const response = await axios.post("/api/blog", formData);
       if (response.data?.success) {
@@ -68,6 +70,7 @@ export default function AddBlogPage() {
           category: "Technology",
           author: "Niloy Kumar Mohonta",
           authorImg: "/author_img.jpg",
+          coverImage: "",
         });
         if (fileInputRef.current) {
           fileInputRef.current.value = "";
@@ -103,7 +106,7 @@ export default function AddBlogPage() {
           htmlFor="blog-image"
           className="block text-base font-medium text-gray-800"
         >
-          Upload thumbnail
+          Upload thumbnail (optional)
         </label>
         <label htmlFor="blog-image" className="inline-block mt-3 cursor-pointer">
           <Image
@@ -122,6 +125,24 @@ export default function AddBlogPage() {
           id="blog-image"
           accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
           className="sr-only"
+        />
+      </div>
+
+      <div className="mt-5">
+        <label
+          htmlFor="blog-cover-url"
+          className="block text-base font-medium text-gray-800"
+        >
+          Or Cover Image URL (optional, auto-assigned if blank)
+        </label>
+        <input
+          id="blog-cover-url"
+          name="coverImage"
+          onChange={onChangeHandler}
+          value={data.coverImage}
+          type="text"
+          placeholder="https://... or /images/blogs/..."
+          className="w-full max-w-[540px] mt-2 px-4 py-3 border border-black outline-none"
         />
       </div>
 
@@ -196,9 +217,11 @@ export default function AddBlogPage() {
           value={data.category}
           className="w-48 mt-2 px-4 py-3 border border-black text-gray-700 bg-white outline-none"
         >
-          <option value="Technology">Technology</option>
-          <option value="Startup">Startup</option>
-          <option value="Lifestyle">Lifestyle</option>
+          {ALLOWED_CATEGORIES.map((cat) => (
+            <option key={cat} value={cat}>
+              {cat}
+            </option>
+          ))}
         </select>
       </div>
 

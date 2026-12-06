@@ -28,6 +28,18 @@ async function seedBlogs() {
     if (result.upsertedCount > 0) {
       inserted += 1;
     } else {
+      await BlogModel.updateOne(
+        {
+          _id: article._id,
+          $or: [{ coverImage: "" }, { coverImage: { $exists: false } }],
+        },
+        {
+          $set: {
+            coverImage: article.coverImage,
+            image: article.image,
+          },
+        }
+      );
       existing += 1;
     }
   }

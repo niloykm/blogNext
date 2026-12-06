@@ -32,26 +32,29 @@ function ArticleSkeletonGrid() {
     <div
       aria-busy="true"
       aria-label="Loading matching articles"
-      className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3"
+      className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
     >
       {[1, 2, 3].map((item) => (
         <div
           key={item}
-          className="flex h-72 flex-col justify-between rounded-xl border border-border bg-surface p-6"
+          className="flex flex-col overflow-hidden rounded-xl border border-border bg-surface"
         >
-          <div>
-            <div className="h-3.5 w-44 rounded bg-surface-subtle" />
-            <div className="mt-4 h-6 w-5/6 rounded bg-surface-subtle" />
-            <div className="mt-2 h-6 w-3/4 rounded bg-surface-subtle" />
-            <div className="mt-4 space-y-2">
-              <div className="h-3.5 w-full rounded bg-surface-subtle" />
-              <div className="h-3.5 w-11/12 rounded bg-surface-subtle" />
-              <div className="h-3.5 w-2/3 rounded bg-surface-subtle" />
+          <div className="aspect-[16/10] w-full border-b border-border bg-surface-subtle" />
+          <div className="flex flex-1 flex-col justify-between p-5 sm:p-6">
+            <div>
+              <div className="h-3.5 w-44 rounded bg-surface-subtle" />
+              <div className="mt-4 h-6 w-5/6 rounded bg-surface-subtle" />
+              <div className="mt-2 h-6 w-3/4 rounded bg-surface-subtle" />
+              <div className="mt-4 space-y-2">
+                <div className="h-3.5 w-full rounded bg-surface-subtle" />
+                <div className="h-3.5 w-11/12 rounded bg-surface-subtle" />
+                <div className="h-3.5 w-2/3 rounded bg-surface-subtle" />
+              </div>
             </div>
-          </div>
-          <div className="flex items-center justify-between border-t border-border pt-4">
-            <div className="h-3 w-28 rounded bg-surface-subtle" />
-            <div className="h-3 w-20 rounded bg-surface-subtle" />
+            <div className="mt-5 flex items-center justify-between border-t border-border pt-4">
+              <div className="h-3 w-28 rounded bg-surface-subtle" />
+              <div className="h-3 w-20 rounded bg-surface-subtle" />
+            </div>
           </div>
         </div>
       ))}
@@ -90,6 +93,7 @@ export default function ArticlesExplorer({
   );
   const [isLoading, setIsLoading] = useState(false);
   const [fetchError, setFetchError] = useState("");
+  const [showAllTags, setShowAllTags] = useState(false);
 
   const hasMountedRef = useRef(false);
 
@@ -119,8 +123,11 @@ export default function ArticlesExplorer({
 
     const qs = params.toString();
     const currentHash = window.location.hash || "";
+    const currentUrl = `${window.location.pathname}${window.location.search}${currentHash}`;
     const nextUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}${currentHash}`;
-    window.history.replaceState(null, "", nextUrl);
+    if (nextUrl !== currentUrl) {
+      window.history.replaceState(window.history.state, "", nextUrl);
+    }
   }, [debouncedQuery, selectedTags, selectedCategory, sort]);
 
   // Fetch filtered/sorted articles from /api/articles whenever filters change
@@ -205,6 +212,19 @@ export default function ArticlesExplorer({
     sort !== "newest";
 
   const categories = ["All", ...availableCategories];
+  const primaryTags = availableTags.slice(0, 6);
+  const selectedOutsidePrimary = availableTags.filter(
+    (tag) =>
+      !primaryTags.some((p) => p.toLowerCase() === tag.toLowerCase()) &&
+      selectedTags.some((s) => s.toLowerCase() === tag.toLowerCase())
+  );
+  const visibleFilterTags = showAllTags
+    ? availableTags
+    : [...primaryTags, ...selectedOutsidePrimary];
+  const hiddenTagCount = Math.max(
+    0,
+    availableTags.length - visibleFilterTags.length
+  );
 
   return (
     <div className="space-y-6">
@@ -308,7 +328,7 @@ export default function ArticlesExplorer({
               <span className="mr-1 font-mono text-[11px] text-ink-muted">
                 Topics
               </span>
-              {availableTags.map((tag) => {
+              {visibleFilterTags.map((tag) => {
                 const isSelected = selectedTags.some(
                   (t) => t.toLowerCase() === tag.toLowerCase()
                 );
@@ -328,6 +348,15 @@ export default function ArticlesExplorer({
                   </button>
                 );
               })}
+              {hiddenTagCount > 0 || showAllTags ? (
+                <button
+                  type="button"
+                  onClick={() => setShowAllTags((prev) => !prev)}
+                  className="rounded-md px-2 py-0.5 font-mono text-[11px] font-medium text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  {showAllTags ? "Show fewer" : `More topics (+${hiddenTagCount})`}
+                </button>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -426,7 +455,7 @@ export default function ArticlesExplorer({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {articles.map((article, index) => (
             <ArticleCard
               key={article._id || article.slug}

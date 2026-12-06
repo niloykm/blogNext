@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ArticleCard from "@/components/ArticleCard";
+import CoverImage from "@/components/CoverImage";
 import MarkdownRenderer from "@/components/MarkdownRenderer";
 import ReadingProgressBar from "@/components/ReadingProgressBar";
 import ShareButton from "@/components/ShareButton";
@@ -14,7 +15,12 @@ import {
   getArticleBySlugOrId,
   getRelatedArticles,
 } from "@/lib/repositories/articleRepository";
-import { extractHeadings, formatArticleDate } from "@/lib/utils/articles";
+import {
+  extractHeadings,
+  formatArticleDate,
+  getFallbackCoverImage,
+  resolveArticleCoverImage,
+} from "@/lib/utils/articles";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +34,8 @@ export async function generateMetadata({ params }) {
     };
   }
 
+  const coverImage = resolveArticleCoverImage(article);
+
   return {
     title: article.title,
     description: article.excerpt,
@@ -38,9 +46,7 @@ export async function generateMetadata({ params }) {
       publishedTime: article.publishedAt,
       authors: [article.author],
       tags: article.tags,
-      images: article.coverImage
-        ? [{ url: article.coverImage, alt: article.title }]
-        : [{ url: "/og-image.png", width: 1200, height: 630, alt: article.title }],
+      images: [{ url: coverImage, alt: article.title }],
     },
   };
 }
@@ -59,6 +65,8 @@ export default async function ArticlePage({ params }) {
   const headings = extractHeadings(article.content);
   const relatedArticles = await getRelatedArticles(article, 3);
   const hasToc = headings.length >= 2;
+  const coverSrc = resolveArticleCoverImage(article);
+  const fallbackSrc = getFallbackCoverImage(article.slug || article.title);
 
   return (
     <div className="flex min-h-screen flex-col bg-bg text-ink">
@@ -162,16 +170,16 @@ export default async function ArticlePage({ params }) {
                 </div>
               </header>
 
-              {/* Optional Cover Image */}
-              {article.coverImage ? (
-                <figure className="my-8 overflow-hidden rounded-xl border border-border bg-surface-subtle">
-                  <img
-                    src={article.coverImage}
-                    alt={article.title}
-                    className="w-full max-h-[420px] object-cover"
-                  />
-                </figure>
-              ) : null}
+              {/* Cover Image */}
+              <figure className="my-8 aspect-[16/9] w-full overflow-hidden rounded-xl border border-border bg-surface-subtle">
+                <CoverImage
+                  src={coverSrc}
+                  fallbackSrc={fallbackSrc}
+                  alt={article.title}
+                  className="h-full w-full object-cover"
+                  loading="eager"
+                />
+              </figure>
 
               {/* Article Body */}
               <div className="pt-8">

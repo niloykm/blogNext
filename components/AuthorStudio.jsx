@@ -10,6 +10,7 @@ import {
   Eye,
   FolderOpen,
   Heading2,
+  ImagePlus,
   Link2,
   Lock,
   LogOut,
@@ -18,19 +19,24 @@ import {
   Save,
   Send,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import CoverImage from "@/components/CoverImage";
 import MarkdownRenderer from "@/components/MarkdownRenderer";
 import SiteHeader from "@/components/SiteHeader";
 import {
   ALLOWED_CATEGORIES,
   calculateReadingTime,
+  CURATED_COVER_IMAGES,
   formatArticleDate,
+  getFallbackCoverImage,
   isSafeCoverImageUrl,
   normalizeTags,
+  resolveArticleCoverImage,
   stripMarkdown,
 } from "@/lib/utils/articles";
 
@@ -76,8 +82,27 @@ export default function AuthorStudio({
   const [postsLoading, setPostsLoading] = useState(false);
   const [confirmDeleteSlug, setConfirmDeleteSlug] = useState("");
   const [deletingSlug, setDeletingSlug] = useState("");
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const [uploadError, setUploadError] = useState("");
 
   const textareaRef = useRef(null);
+  const coverFileInputRef = useRef(null);
+
+  const resolvedCoverPreview = useMemo(
+    () =>
+      resolveArticleCoverImage({
+        slug: currentSlug,
+        title,
+        category,
+        coverImage: isSafeCoverImageUrl(coverImage) ? coverImage : "",
+      }),
+    [currentSlug, title, category, coverImage]
+  );
+
+  const coverFallbackSrc = useMemo(
+    () => getFallbackCoverImage(currentSlug || title || category),
+    [currentSlug, title, category]
+  );
 
   const stats = useMemo(() => {
     const plain = stripMarkdown(content);
@@ -158,6 +183,40 @@ export default function AuthorStudio({
 
   function removeTag(tagToRemove) {
     setTags((prev) => prev.filter((item) => item !== tagToRemove));
+  }
+
+  async function handleCoverFileUpload(event) {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+    setUploadError("");
+    setUploadingCover(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success || !data.url) {
+        setUploadError(
+          data.msg ||
+            "Upload failed. Pick a curated cover or paste a valid image URL."
+        );
+        return;
+      }
+      setCoverImage(data.url);
+    } catch {
+      setUploadError("Network error while uploading cover image.");
+    } finally {
+      setUploadingCover(false);
+      if (coverFileInputRef.current) {
+        coverFileInputRef.current.value = "";
+      }
+    }
   }
 
   function insertSnippet(before, after = "", placeholder = "text") {
@@ -519,7 +578,7 @@ export default function AuthorStudio({
             >
               <Send className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
-                {savingAction === "publish"
+                {savingAction === "published"
                   ? "Publishing…"
                   : currentSlug && currentStatus === "published"
                     ? "Update"
@@ -747,7 +806,7 @@ export default function AuthorStudio({
               </div>
 
               {/* Metadata Grid */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label
                     htmlFor="article-category"
@@ -784,22 +843,130 @@ export default function AuthorStudio({
                     className="h-9 w-full rounded-lg border border-border-strong bg-bg px-2.5 text-sm text-ink focus:border-accent focus:outline-none"
                   />
                 </div>
+              </div>
 
-                <div>
-                  <label
-                    htmlFor="article-cover"
-                    className="mb-1 block font-mono text-[11px] text-ink-muted"
+              {/* Cover Image Picker, Upload & URL */}
+              <div className="rounded-xl border border-border bg-bg p-3.5 sm:p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <ImagePlus
+                      className="h-3.5 w-3.5 text-accent"
+                      aria-hidden="true"
+                    />
+                    <span className="font-mono text-[11px] font-medium text-ink-secondary">
+                      Cover Image
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      ref={coverFileInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+                      onChange={handleCoverFileUpload}
+                      className="sr-only"
+                      id="studio-cover-upload"
+                    />
+                    <label
+                      htmlFor="studio-cover-upload"
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border-strong bg-surface px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent"
+                    >
+                      <Upload className="h-3 w-3" aria-hidden="true" />
+                      <span>
+                        {uploadingCover ? "Uploading…" : "Upload image"}
+                      </span>
+                    </label>
+                    {coverImage.trim() ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCoverImage("");
+                          setUploadError("");
+                        }}
+                        className="rounded-md px-2 py-1 text-xs text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink"
+                      >
+                        Reset to auto
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+
+                <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <div className="aspect-[16/10] w-full shrink-0 overflow-hidden rounded-lg border border-border bg-surface-subtle sm:w-36">
+                    <CoverImage
+                      src={resolvedCoverPreview}
+                      fallbackSrc={coverFallbackSrc}
+                      alt={title || "Selected cover image"}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <label htmlFor="article-cover" className="sr-only">
+                      Cover Image URL
+                    </label>
+                    <input
+                      id="article-cover"
+                      type="text"
+                      value={coverImage}
+                      onChange={(e) => {
+                        setCoverImage(e.target.value);
+                        setUploadError("");
+                      }}
+                      placeholder="Paste image URL (https://… or /images/…) or pick a cover below"
+                      className="h-9 w-full rounded-lg border border-border-strong bg-surface px-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+                    />
+                    <p className="font-mono text-[11px] text-ink-muted">
+                      {coverImage.trim()
+                        ? "Using custom cover image"
+                        : "Auto-assigned editorial cover if left blank"}
+                    </p>
+                  </div>
+                </div>
+
+                {uploadError ? (
+                  <p
+                    role="alert"
+                    className="mt-2.5 rounded-lg border border-red-300 bg-red-50 px-2.5 py-1.5 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300"
                   >
-                    Cover Image URL (optional)
-                  </label>
-                  <input
-                    id="article-cover"
-                    type="text"
-                    value={coverImage}
-                    onChange={(e) => setCoverImage(e.target.value)}
-                    placeholder="https://… or /images/…"
-                    className="h-9 w-full rounded-lg border border-border-strong bg-bg px-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
-                  />
+                    {uploadError}
+                  </p>
+                ) : null}
+
+                <div
+                  className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6"
+                  role="group"
+                  aria-label="Curated cover presets"
+                >
+                  {CURATED_COVER_IMAGES.map((preset) => {
+                    const isSelected = coverImage.trim() === preset.url;
+                    return (
+                      <button
+                        key={preset.url}
+                        type="button"
+                        onClick={() => {
+                          setCoverImage(preset.url);
+                          setUploadError("");
+                        }}
+                        title={preset.label}
+                        aria-pressed={isSelected}
+                        className={`group relative aspect-[16/10] overflow-hidden rounded-md border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                          isSelected
+                            ? "border-accent ring-2 ring-accent/40"
+                            : "border-border hover:border-border-strong"
+                        }`}
+                      >
+                        <img
+                          src={preset.url}
+                          alt={preset.label}
+                          className="h-full w-full object-cover"
+                        />
+                        {isSelected ? (
+                          <span className="absolute right-1 top-1 inline-flex h-4 w-4 items-center justify-center rounded-full bg-accent text-white">
+                            <Check className="h-2.5 w-2.5" aria-hidden="true" />
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -956,15 +1123,14 @@ export default function AuthorStudio({
                 </div>
               ) : null}
 
-              {coverImage.trim() && isSafeCoverImageUrl(coverImage) ? (
-                <div className="mt-6 overflow-hidden rounded-lg border border-border bg-surface-subtle">
-                  <img
-                    src={coverImage.trim()}
-                    alt={title || "Cover preview"}
-                    className="max-h-64 w-full object-cover"
-                  />
-                </div>
-              ) : null}
+              <div className="mt-6 aspect-[16/9] overflow-hidden rounded-lg border border-border bg-surface-subtle">
+                <CoverImage
+                  src={resolvedCoverPreview}
+                  fallbackSrc={coverFallbackSrc}
+                  alt={title || "Cover preview"}
+                  className="h-full w-full object-cover"
+                />
+              </div>
 
               <div className="mt-6 border-t border-border pt-6">
                 {content.trim() ? (
